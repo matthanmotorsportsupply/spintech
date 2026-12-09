@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=SpinTech
+Comment=Engine build and power calculator
+Exec=spintech
+Icon=spintech
+Categories=Engineering;Science;
+Terminal=false
+StartupWMClass=spintech

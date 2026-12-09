@@ -2,6 +2,7 @@ use super::theme::*;
 use super::w::*;
 use crate::proj::{Out, Proj};
 use crate::units::{Len, Vol};
+use crate::upd::{St, Upd};
 use eframe::egui::{
     self, text::LayoutJob, Align, CentralPanel, Color32, CornerRadius, FontId, Frame, Key, Layout, Margin, Modifiers,
     Panel, Pos2, RichText, ScrollArea, Sense, Stroke, TextFormat, Ui, Vec2,
@@ -50,6 +51,8 @@ pub struct App {
     pub vtab: VTab,
     pub paste: Option<String>,
     toast: Option<(String, f64)>,
+    pub upd: Upd,
+    pub upd_open: bool,
 }
 
 impl App {
@@ -65,7 +68,10 @@ impl App {
             vtab: VTab::In,
             paste: None,
             toast: None,
+            upd: Upd::new(),
+            upd_open: true,
         };
+        a.upd.check(&cc.egui_ctx, false);
         if let Some(s) = cc.storage {
             if let Some(p) = eframe::get_value::<Proj>(s, "proj") {
                 a.p = p;
@@ -78,7 +84,7 @@ impl App {
         a
     }
 
-    fn say(&mut self, ctx: &egui::Context, s: impl Into<String>) {
+    pub fn say(&mut self, ctx: &egui::Context, s: impl Into<String>) {
         self.toast = Some((s.into(), ctx.input(|i| i.time) + 2.5));
     }
 
@@ -233,8 +239,31 @@ impl App {
             ui.add_space(12.0);
             ui.horizontal(|ui| {
                 ui.add_space(18.0);
-                ui.label(RichText::new(format!("v{}", env!("CARGO_PKG_VERSION"))).font(mono(10.0)).color(FAINT));
+                let busy = matches!(self.upd.get(), St::Checking);
+                let t = if busy { "checking…".to_string() } else { format!("v{}", env!("CARGO_PKG_VERSION")) };
+                let r = ui.add(
+                    egui::Label::new(RichText::new(t).font(mono(10.0)).color(FAINT)).sense(Sense::click()),
+                );
+                if r.on_hover_text("Check for updates").on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                    self.upd_open = true;
+                    let ctx = ui.ctx().clone();
+                    self.upd.check(&ctx, true);
+                }
             });
+            if let St::Avail(r) = self.upd.get() {
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    ui.add_space(14.0);
+                    let b = egui::Button::new(RichText::new(format!("Update to {}", r.ver)).size(11.5).color(TEXT))
+                        .fill(BRONZE)
+                        .stroke(Stroke::new(1.0, BRONZE_HI))
+                        .corner_radius(CornerRadius::same(10));
+                    if ui.add(b).clicked() {
+                        self.upd_open = true;
+                    }
+                });
+                ui.add_space(6.0);
+            }
             ui.horizontal(|ui| {
                 ui.add_space(18.0);
                 ui.label(RichText::new("Matthan Motorsport Supply").size(10.5).color(FAINT));
@@ -342,7 +371,7 @@ impl eframe::App for App {
                     ui.add_space(20.0);
                 });
             });
-        let _ = ctx;
+        super::upd::show(self, &ctx);
     }
 
     fn save(&mut self, s: &mut dyn eframe::Storage) {

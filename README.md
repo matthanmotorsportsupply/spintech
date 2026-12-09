@@ -8,11 +8,27 @@ Grab the latest build from [Releases](https://github.com/matthanmotorsportsupply
 
 | Platform | File |
 | --- | --- |
-| Windows 10/11 | `spintech-windows-x64.zip` |
-| macOS 11+ (Intel and Apple silicon) | `spintech-macos-universal.zip` |
-| Linux x64 | `spintech-linux-x64.tar.gz` |
+| Windows 10/11 | `SpinTech-Setup-x64.exe` |
+| macOS 11+ (Intel and Apple silicon) | `SpinTech-macOS.dmg` |
+| Linux x64 | `SpinTech-x86_64.AppImage` |
 
-The macOS build isn't notarized. The first time, right-click SpinTech.app and choose Open.
+Windows installs per user, no admin needed, with Start menu and desktop shortcuts and an uninstaller.
+
+On macOS, open the dmg and drag SpinTech into Applications. The app isn't notarized yet, so the first launch needs right-click, Open.
+
+On Linux, `chmod +x` the AppImage and run it. A plain tarball is also attached.
+
+## Updates
+
+SpinTech checks for a new release every time it opens. If one is out, it shows what changed and lets you skip or update now. Updates download in the app, are checked against the release's SHA-256 list, install, and reopen SpinTech. Click the version number in the sidebar to check by hand.
+
+## Releasing
+
+1. Bump `version` in `Cargo.toml` and push to `main`.
+2. On GitHub, draft a release with a tag matching the version (`v0.3.0` for `0.3.0`), write the notes, and publish.
+3. Actions builds the Windows installer, macOS dmg, Linux AppImage and checksums, then attaches them to the release.
+
+The release notes are what users see under "What's new" in the update popup.
 
 ## Pages
 

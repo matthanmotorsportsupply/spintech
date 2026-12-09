@@ -13,65 +13,106 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-latest
-            name: spintech-windows-x64
-          - os: ubuntu-22.04
-            name: spintech-linux-x64
-          - os: macos-latest
-            name: spintech-macos-universal
+        os: [windows-latest, ubuntu-22.04, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
 
+      - name: Version
+        shell: bash
+        run: echo "VER=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)" >> $GITHUB_ENV
+
       - name: Linux deps
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libxkbcommon-dev libgl1-mesa-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libwayland-dev
+          sudo apt-get install -y libxkbcommon-dev libgl1-mesa-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libwayland-dev libfuse2
 
       - name: Test
         run: cargo test --release
 
-      - name: Windows
+      - name: Windows installer
         if: runner.os == 'Windows'
-        shell: bash
+        shell: pwsh
         run: |
           cargo build --release
-          mkdir out && cp target/release/spintech.exe out/SpinTech.exe
-          cd out && 7z a ../${{ matrix.name }}.zip SpinTech.exe
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) {
+            choco install innosetup -y --no-progress
+            $env:Path += ";C:\Program Files (x86)\Inno Setup 6"
+          }
+          New-Item -ItemType Directory -Force out | Out-Null
+          iscc /DVer=$env:VER dist\spintech.iss
 
-      - name: Linux
+      - name: Linux AppImage and tarball
         if: runner.os == 'Linux'
         run: |
           cargo build --release
-          mkdir out && cp target/release/spintech out/spintech
-          tar -C out -czf ${{ matrix.name }}.tar.gz spintech
+          mkdir -p out
+          tar -C target/release -czf out/spintech-linux-x64.tar.gz spintech
+          D=SpinTech.AppDir
+          mkdir -p $D/usr/bin $D/usr/share/icons/hicolor/256x256/apps
+          cp target/release/spintech $D/usr/bin/
+          cp dist/spintech.desktop $D/
+          cp assets/icon/icon256.png $D/spintech.png
+          cp assets/icon/icon256.png $D/usr/share/icons/hicolor/256x256/apps/spintech.png
+          ln -s usr/bin/spintech $D/AppRun
+          curl -sL -o appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool
+          ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 ./appimagetool $D out/SpinTech-x86_64.AppImage
 
-      - name: macOS
+      - name: macOS app and dmg
         if: runner.os == 'macOS'
         run: |
           rustup target add x86_64-apple-darwin aarch64-apple-darwin
           cargo build --release --target x86_64-apple-darwin
           cargo build --release --target aarch64-apple-darwin
           APP=SpinTech.app
-          mkdir -p $APP/Contents/MacOS
+          mkdir -p $APP/Contents/MacOS $APP/Contents/Resources out
           lipo -create -output $APP/Contents/MacOS/spintech \
             target/x86_64-apple-darwin/release/spintech target/aarch64-apple-darwin/release/spintech
-          VER=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          cp assets/icon/icon.icns $APP/Contents/Resources/AppIcon.icns
           sed "s/__VER__/$VER/g" dist/Info.plist > $APP/Contents/Info.plist
           codesign --force --deep -s - $APP
-          ditto -c -k --keepParent $APP ${{ matrix.name }}.zip
+          ditto -c -k --keepParent $APP out/spintech-macos-universal.zip
+          mkdir -p dmg/.bg
+          cp -R $APP dmg/
+          ln -s /Applications dmg/Applications
+          cp assets/icon/dmg.png dmg/.bg/bg.png
+          hdiutil create -volname SpinTech -srcfolder dmg -ov -format UDRW tmp.dmg
+          DEV=$(hdiutil attach -readwrite -noverify tmp.dmg | grep -E '^/dev/' | head -1 | awk '{print $1}')
+          sleep 2
+          osascript <<'OSA' || true
+          tell application "Finder"
+            tell disk "SpinTech"
+              open
+              set current view of container window to icon view
+              set toolbar visible of container window to false
+              set statusbar visible of container window to false
+              set the bounds of container window to {200, 120, 840, 520}
+              set o to the icon view options of container window
+              set arrangement of o to not arranged
+              set icon size of o to 112
+              set background picture of o to file ".bg:bg.png"
+              set position of item "SpinTech.app" of container window to {170, 210}
+              set position of item "Applications" of container window to {470, 210}
+              close
+              open
+              update without registering applications
+              delay 1
+              close
+            end tell
+          end tell
+          OSA
+          sync
+          hdiutil detach $DEV || hdiutil detach $DEV -force
+          hdiutil convert tmp.dmg -format UDZO -imagekey zlib-level=9 -o out/SpinTech-macOS.dmg
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.name }}
-          path: |
-            ${{ matrix.name }}.zip
-            ${{ matrix.name }}.tar.gz
-          if-no-files-found: ignore
+          name: build-${{ matrix.os }}
+          path: out/*
 
   publish:
     needs: build
@@ -82,6 +123,8 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+      - name: Checksums
+        run: cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
       - uses: softprops/action-gh-release@v2
         with:
           files: dist/*

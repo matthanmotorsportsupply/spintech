@@ -101,3 +101,14 @@ fn port_gas_speed() {
     near(o.pa, 12.17367565, 1e-8);
     near(o.va, 3.515475533, 1e-8);
 }
+
+#[test]
+fn versions() {
+    use crate::upd::newer;
+    assert!(newer("v0.2.0", "0.1.0"));
+    assert!(newer("v1.0.0", "0.9.9"));
+    assert!(newer("0.10.0", "0.9.0"));
+    assert!(!newer("v0.2.0", "0.2.0"));
+    assert!(!newer("v0.1.9", "0.2.0"));
+    assert!(!newer("", "0.2.0"));
+}
