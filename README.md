@@ -4,7 +4,7 @@ Engine build calculator from Matthan Motorsport Supply. Enter the block, cam, in
 
 ## Download
 
-Grab the latest build from [Releases](https://github.com/natefr1/spintech/releases).
+Grab the latest build from [Releases](https://github.com/matthanmotorsportsupply/spintech/releases).
 
 | Platform | File |
 | --- | --- |
