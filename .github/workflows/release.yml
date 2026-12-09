@@ -43,7 +43,7 @@ jobs:
             $env:Path += ";C:\Program Files (x86)\Inno Setup 6"
           }
           New-Item -ItemType Directory -Force out | Out-Null
-          iscc /DVer=$env:VER dist\spintech.iss
+          iscc /DAppVer=$env:VER dist\spintech.iss
 
       - name: Linux AppImage and tarball
         if: runner.os == 'Linux'

@@ -1,12 +1,12 @@
-#ifndef Ver
-  #define Ver "0.0.0"
+#ifndef AppVer
+  #define AppVer "0.0.0"
 #endif
 
 [Setup]
 AppId={{6E1F3A52-9C4B-4D2E-8B7A-5F0C2D9E4A71}
 AppName=SpinTech
-AppVersion={#Ver}
-AppVerName=SpinTech {#Ver}
+AppVersion={#AppVer}
+AppVerName=SpinTech {#AppVer}
 AppPublisher=Matthan Motorsport Supply
 AppPublisherURL=https://github.com/matthanmotorsportsupply/spintech
 AppSupportURL=https://github.com/matthanmotorsportsupply/spintech/issues
@@ -33,7 +33,7 @@ Compression=lzma2/ultra64
 SolidCompression=yes
 CloseApplications=force
 RestartApplications=no
-VersionInfoVersion={#Ver}
+VersionInfoVersion={#AppVer}
 VersionInfoCompany=Matthan Motorsport Supply
 VersionInfoProductName=SpinTech
 
